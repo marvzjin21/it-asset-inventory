@@ -1,0 +1,25 @@
+-- CreateTable
+CREATE TABLE "repairs" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "issueDescription" TEXT NOT NULL,
+    "repairType" TEXT NOT NULL,
+    "priority" TEXT NOT NULL DEFAULT 'MEDIUM',
+    "vendor" TEXT,
+    "estimatedCost" REAL,
+    "actualCost" REAL,
+    "startDate" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "estimatedCompletion" DATETIME,
+    "completionDate" DATETIME,
+    "status" TEXT NOT NULL DEFAULT 'PENDING',
+    "warranty" TEXT,
+    "notes" TEXT,
+    "repairNotes" TEXT,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL,
+    "assetId" TEXT NOT NULL,
+    "reportedById" TEXT NOT NULL,
+    "assignedToId" TEXT,
+    CONSTRAINT "repairs_assetId_fkey" FOREIGN KEY ("assetId") REFERENCES "assets" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "repairs_reportedById_fkey" FOREIGN KEY ("reportedById") REFERENCES "users" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "repairs_assignedToId_fkey" FOREIGN KEY ("assignedToId") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+);

@@ -1,0 +1,480 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "darwin-arm64"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String      @id @default(cuid())
+  email      String      @unique
+  name       String?
+  employeeId String?     @unique
+  department Department?
+  role       Role        @default(USER)
+  isActive   Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  // Manager relationship
+  managerId  String?
+  manager    User?       @relation("ManagerSubordinate", fields: [managerId], references: [id])
+  subordinates User[]    @relation("ManagerSubordinate")
+
+  // Relations
+  createdAssets     Asset[]      @relation("CreatedBy")
+  updatedAssets     Asset[]      @relation("UpdatedBy")
+  assignments       Assignment[]
+  accountabilityForms AccountabilityForm[]
+  auditLogs         AuditLog[]
+  disposalRecords   DisposalRecord[] @relation("DisposedBy")
+  reportedRepairs   Repair[]     @relation("ReportedBy")
+  assignedRepairs   Repair[]     @relation("AssignedTo")
+  notifications     Notification[]
+  uploadedDocuments AssetDocument[]
+  approvalRequestsCreated ApprovalRequest[] @relation("RequestedBy")
+  approvalStepsAssigned   ApprovalStep[]    @relation("ApproverUser")
+
+  @@map("users")
+}
+
+model Asset {
+  id            String        @id @default(cuid())
+  assetTag      String        @unique
+  name          String
+  description   String?
+  category      AssetCategory
+  type          String
+  brand         String?
+  model         String?
+  serialNumber  String?
+  condition     AssetCondition
+  status        AssetStatus   @default(AVAILABLE)
+  location      String?
+  purchaseDate  DateTime?
+  purchasePrice Float?
+  currency      String?       @default("PHP")
+  warranty      String?
+  warrantyExpiration DateTime?
+
+  // Depreciation tracking
+  depreciationMethod DepreciationMethod? @default(STRAIGHT_LINE)
+  usefulLifeYears    Int?       @default(5)
+  salvageValue       Float?     @default(0)
+  depreciationRate   Float?     // For declining balance method (e.g., 0.2 for 20%)
+  currentBookValue   Float?     // Calculated field
+  lastDepreciationDate DateTime? // Last time depreciation was calculated
+
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  // Relations
+  createdBy     User          @relation("CreatedBy", fields: [createdById], references: [id])
+  createdById   String
+  updatedBy     User?         @relation("UpdatedBy", fields: [updatedById], references: [id])
+  updatedById   String?
+
+  assignments   Assignment[]
+  disposalRecord DisposalRecord?
+  accountabilityForms AccountabilityForm[]
+  repairs       Repair[]
+  documents     AssetDocument[]
+  approvalRequests ApprovalRequest[]
+
+  @@map("assets")
+}
+
+model Assignment {
+  id          String           @id @default(cuid())
+  startDate   DateTime         @default(now())
+  endDate     DateTime?
+  status      AssignmentStatus @default(ACTIVE)
+  notes       String?
+  returnNotes String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // Relations
+  asset       Asset            @relation(fields: [assetId], references: [id])
+  assetId     String
+  assignee    User             @relation(fields: [assigneeId], references: [id])
+  assigneeId  String
+  approvalRequest ApprovalRequest?
+
+  @@map("assignments")
+}
+
+model AccountabilityForm {
+  id              String   @id @default(cuid())
+  formType        String   // 'assignment' or 'return'
+  acknowledgment  String
+  signature       String?
+  submittedAt     DateTime @default(now())
+
+  // Relations
+  user            User     @relation(fields: [userId], references: [id])
+  userId          String
+  asset           Asset    @relation(fields: [assetId], references: [id])
+  assetId         String
+
+  @@map("accountability_forms")
+}
+
+model DisposalRecord {
+  id            String         @id @default(cuid())
+  method        DisposalMethod
+  reason        DisposalReason
+  disposalDate  DateTime       @default(now())
+  notes         String?
+
+  // Relations
+  asset         Asset          @relation(fields: [assetId], references: [id])
+  assetId       String         @unique
+  disposedBy    User           @relation("DisposedBy", fields: [disposedById], references: [id])
+  disposedById  String
+  approvalRequest ApprovalRequest?
+
+  @@map("disposal_records")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  action    String
+  entity    String
+  entityId  String
+  details   Json?
+  timestamp DateTime @default(now())
+
+  // Relations
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+
+  @@map("audit_logs")
+}
+
+model Repair {
+  id                String       @id @default(cuid())
+  issueDescription  String
+  repairType        RepairType
+  priority          RepairPriority @default(MEDIUM)
+  vendor            String?      // Repair company/person
+  estimatedCost     Float?
+  actualCost        Float?
+  startDate         DateTime     @default(now())
+  estimatedCompletion DateTime?
+  completionDate    DateTime?
+  status            RepairStatus @default(PENDING)
+  warranty          String?      // Warranty details for repair
+  notes             String?      // Internal notes
+  repairNotes       String?      // Technical repair notes
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  // Relations
+  asset             Asset        @relation(fields: [assetId], references: [id])
+  assetId           String
+  reportedBy        User         @relation("ReportedBy", fields: [reportedById], references: [id])
+  reportedById      String
+  assignedTo        User?        @relation("AssignedTo", fields: [assignedToId], references: [id])
+  assignedToId      String?
+  approvalRequest   ApprovalRequest?
+
+  @@map("repairs")
+}
+
+model Notification {
+  id          String             @id @default(cuid())
+  type        NotificationType
+  title       String
+  message     String
+  priority    NotificationPriority @default(NORMAL)
+  isRead      Boolean            @default(false)
+  relatedEntity String?          // 'asset', 'repair', 'assignment', etc.
+  relatedEntityId String?
+  metadata    Json?              // Additional data like asset name, dates, etc.
+  createdAt   DateTime           @default(now())
+  readAt      DateTime?
+
+  // Relations
+  user        User               @relation(fields: [userId], references: [id])
+  userId      String
+
+  @@map("notifications")
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+model AssetDocument {
+  id          String       @id @default(cuid())
+  fileName    String
+  originalName String
+  fileType    DocumentType
+  fileSize    Int          // in bytes
+  filePath    String       // relative path or URL
+  mimeType    String
+  description String?
+  uploadedAt  DateTime     @default(now())
+
+  // Relations
+  asset       Asset        @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  assetId     String
+  uploadedBy  User         @relation(fields: [uploadedById], references: [id])
+  uploadedById String
+
+  @@map("asset_documents")
+  @@index([assetId])
+  @@index([fileType])
+}
+
+model ApprovalRequest {
+  id                String             @id @default(cuid())
+  requestType       ApprovalRequestType // Type of request
+  status            ApprovalStatus     @default(PENDING)
+  priority          ApprovalPriority   @default(NORMAL)
+
+  // Request details
+  requestAmount     Float?             // For cost-based routing
+  description       String
+  justification     String?            // Business justification
+  metadata          Json?              // Additional context data
+
+  // Auto-approval threshold
+  autoApproved      Boolean            @default(false)
+  autoApprovalReason String?
+
+  // Timestamps
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  submittedAt       DateTime?
+  completedAt       DateTime?
+
+  // Relations
+  requestedBy       User               @relation("RequestedBy", fields: [requestedById], references: [id])
+  requestedById     String
+
+  // Entity relations (one-to-one with optional reverse)
+  assetId           String?
+  asset             Asset?             @relation(fields: [assetId], references: [id])
+
+  assignmentId      String?            @unique
+  assignment        Assignment?        @relation(fields: [assignmentId], references: [id])
+
+  repairId          String?            @unique
+  repair            Repair?            @relation(fields: [repairId], references: [id])
+
+  disposalId        String?            @unique
+  disposal          DisposalRecord?    @relation(fields: [disposalId], references: [id])
+
+  // Approval steps
+  approvalSteps     ApprovalStep[]
+
+  @@map("approval_requests")
+  @@index([status])
+  @@index([requestType])
+  @@index([requestedById])
+  @@index([createdAt])
+}
+
+model ApprovalStep {
+  id                String             @id @default(cuid())
+  stepOrder         Int                // Order in approval chain (1, 2, 3...)
+  status            ApprovalStepStatus @default(PENDING)
+
+  // Approver details
+  approverRole      Role?              // Required role for this step
+  approverId        String?            // Specific approver (or auto-assigned based on role)
+  approver          User?              @relation("ApproverUser", fields: [approverId], references: [id])
+
+  // Step type
+  isOptional        Boolean            @default(false)
+  requiresAll       Boolean            @default(true) // If multiple approvers, all must approve
+
+  // Decision
+  decision          ApprovalDecision?
+  comments          String?
+  decidedAt         DateTime?
+
+  // Timestamps
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  // Relations
+  approvalRequest   ApprovalRequest    @relation(fields: [approvalRequestId], references: [id], onDelete: Cascade)
+  approvalRequestId String
+
+  @@map("approval_steps")
+  @@index([approvalRequestId])
+  @@index([approverId])
+  @@index([status])
+}
+
+// Enums
+enum Role {
+  USER
+  IT_STAFF
+  ADMIN
+}
+
+enum AssetCategory {
+  COMPUTER
+  LAPTOP
+  MONITOR
+  PRINTER
+  PHONE
+  TABLET
+  ACCESSORY
+  NETWORK
+  SERVER
+  OTHER
+}
+
+enum AssetCondition {
+  NEW
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  DAMAGED
+}
+
+enum AssetStatus {
+  AVAILABLE
+  ASSIGNED
+  IN_REPAIR
+  DISPOSED
+  LOST
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  RETURNED
+  TERMINATED
+}
+
+enum DisposalMethod {
+  SOLD
+  DONATED
+  RECYCLED
+  DESTROYED
+  TRANSFERRED
+}
+
+enum DisposalReason {
+  END_OF_LIFE
+  DAMAGED_BEYOND_REPAIR
+  OBSOLETE
+  SECURITY_RISK
+  POLICY_VIOLATION
+}
+
+enum Department {
+  IT
+  FINANCE
+  HR
+  OPERATIONS
+}
+
+enum RepairType {
+  HARDWARE
+  SOFTWARE
+  PREVENTIVE_MAINTENANCE
+  CALIBRATION
+  CLEANING
+  UPGRADE
+  OTHER
+}
+
+enum RepairPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum RepairStatus {
+  PENDING
+  IN_PROGRESS
+  WAITING_PARTS
+  WAITING_APPROVAL
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  WARRANTY_EXPIRING
+  MAINTENANCE_DUE
+  REPAIR_STATUS_UPDATE
+  ASSIGNMENT_EXPIRING
+  ASSET_RETURNED
+  LOW_STOCK
+  APPROVAL_REQUIRED
+  SYSTEM_ALERT
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum DocumentType {
+  PHOTO
+  RECEIPT
+  WARRANTY
+  MANUAL
+  CERTIFICATE
+  OTHER
+}
+
+enum DepreciationMethod {
+  STRAIGHT_LINE          // (Cost - Salvage) / Useful Life
+  DECLINING_BALANCE      // Book Value × Depreciation Rate
+  DOUBLE_DECLINING       // Book Value × (2 / Useful Life)
+  SUM_OF_YEARS_DIGITS    // (Cost - Salvage) × (Remaining Life / Sum of Years)
+}
+
+enum ApprovalRequestType {
+  ASSIGNMENT             // Asset assignment request
+  REPAIR                 // Repair request
+  DISPOSAL               // Asset disposal request
+  PURCHASE               // Asset purchase request
+  TRANSFER               // Asset transfer between locations/departments
+}
+
+enum ApprovalStatus {
+  DRAFT                  // Not yet submitted
+  PENDING                // Submitted, awaiting approval
+  IN_REVIEW              // Currently being reviewed
+  APPROVED               // Fully approved
+  REJECTED               // Rejected at any step
+  CANCELLED              // Cancelled by requestor
+  EXPIRED                // Approval deadline passed
+}
+
+enum ApprovalStepStatus {
+  PENDING                // Awaiting decision
+  APPROVED               // Step approved
+  REJECTED               // Step rejected
+  SKIPPED                // Optional step skipped
+}
+
+enum ApprovalDecision {
+  APPROVE
+  REJECT
+  REQUEST_CHANGES        // Ask for modifications
+}
+
+enum ApprovalPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
