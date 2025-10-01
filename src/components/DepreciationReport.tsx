@@ -24,11 +24,14 @@ export default function DepreciationReport() {
         `/api/depreciation/replacement-needed?threshold=${threshold}`
       );
       if (response.ok) {
-        const data = await response.json();
-        setAssets(data.assets);
+        const result = await response.json();
+        // API returns {data: {assets: []}, message: ...}
+        const assetsData = result.data?.assets || result.assets || [];
+        setAssets(Array.isArray(assetsData) ? assetsData : []);
       }
     } catch (error) {
       console.error('Error fetching assets needing replacement:', error);
+      setAssets([]); // Ensure assets is always an array
     } finally {
       setLoading(false);
     }

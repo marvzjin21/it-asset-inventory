@@ -87,13 +87,13 @@ export default function DisposalForm({ onCancel, onSuccess }: DisposalFormProps)
         }),
       })
 
-      const data = await response.json()
+      const result = await response.json()
 
       if (response.ok) {
         onSuccess?.()
         onCancel()
       } else {
-        setError(data.error || 'Failed to dispose assets')
+        setError(result.error || result.data?.error || 'Failed to dispose assets')
       }
     } catch (error) {
       console.error('Error disposing assets:', error)

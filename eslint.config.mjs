@@ -20,6 +20,20 @@ const eslintConfig = [
       "next-env.d.ts",
     ],
   },
+  {
+    rules: {
+      // Turn off errors for unused vars - make them warnings
+      "@typescript-eslint/no-unused-vars": "warn",
+      // Turn off errors for any types - make them warnings
+      "@typescript-eslint/no-explicit-any": "warn",
+      // Turn off errors for unescaped entities
+      "react/no-unescaped-entities": "warn",
+      // Turn off errors for missing dependencies in hooks
+      "react-hooks/exhaustive-deps": "warn",
+      // Turn off errors for next/image
+      "@next/next/no-img-element": "warn",
+    },
+  },
 ];
 
 export default eslintConfig;

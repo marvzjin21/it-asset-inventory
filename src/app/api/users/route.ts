@@ -1,147 +1,113 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/prisma'
+import { NextRequest } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { createHandler } from '@/lib/middleware';
+import { createUserSchema, userQuerySchema } from '@/lib/validations';
+import { successResponse, createdResponse, ConflictError, BadRequestError } from '@/lib/errors';
+import { Prisma } from '@prisma/client';
 
-export async function GET(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions)
+export const GET = createHandler(
+  {
+    requireAuth: true,
+    allowedRoles: ['ADMIN'],
+    querySchema: userQuerySchema,
+  },
+  async ({ query }) => {
+    const { role, department, isActive, search } = query;
 
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
+    // Build filter conditions with proper typing
+    const where: Prisma.UserWhereInput = {};
+    if (role) where.role = role;
+    if (department) where.department = department;
+    if (isActive !== undefined) where.isActive = isActive;
 
-    // Only admins can view all users
-    if (session.user.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
-    }
-
-    const searchParams = request.nextUrl.searchParams
-    const limit = parseInt(searchParams.get('limit') || '50')
-    const offset = parseInt(searchParams.get('offset') || '0')
-    const role = searchParams.get('role')
-    const department = searchParams.get('department')
-    const isActive = searchParams.get('isActive')
-    const search = searchParams.get('search')
-
-    // Build filter conditions
-    const where: any = {}
-    if (role) where.role = role
-    if (department) where.department = department
-    if (isActive !== null && isActive !== undefined) where.isActive = isActive === 'true'
     if (search) {
       where.OR = [
-        { email: { contains: search } },
-        { name: { contains: search } },
-        { employeeId: { contains: search } },
-      ]
+        { email: { contains: search, mode: 'insensitive' } },
+        { name: { contains: search, mode: 'insensitive' } },
+        { employeeId: { contains: search, mode: 'insensitive' } },
+      ];
     }
 
-    const [users, total] = await Promise.all([
-      prisma.user.findMany({
-        where,
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          employeeId: true,
-          department: true,
-          role: true,
-          isActive: true,
-          createdAt: true,
-          updatedAt: true,
-          manager: {
-            select: {
-              id: true,
-              name: true,
-              email: true
-            }
+    const users = await prisma.user.findMany({
+      where,
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        employeeId: true,
+        department: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+        manager: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
           },
-          _count: {
-            select: {
-              createdAssets: true,
-              assignments: true
-            }
-          }
         },
-        orderBy: { createdAt: 'desc' },
-        take: limit,
-        skip: offset,
-      }),
-      prisma.user.count({ where })
-    ])
+        _count: {
+          select: {
+            createdAssets: true,
+            assignments: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
 
-    return NextResponse.json({
-      users,
-      pagination: {
-        total,
-        limit,
-        offset,
-        hasMore: offset + limit < total,
-      }
-    })
-  } catch (error) {
-    console.error('Error fetching users:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return successResponse({ users }, 'Users retrieved successfully');
   }
-}
+);
 
-export async function POST(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    // Only admins can create users
-    if (session.user.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
-    }
-
-    const body = await request.json()
-    const { email, name, employeeId, department, role, managerId } = body
+export const POST = createHandler(
+  {
+    requireAuth: true,
+    allowedRoles: ['ADMIN'],
+    bodySchema: createUserSchema,
+  },
+  async ({ body, user: currentUser }) => {
+    const { email, employeeId, managerId, ...userData } = body;
 
     // Validate employeeId uniqueness if provided
     if (employeeId) {
       const existingEmployee = await prisma.user.findUnique({
-        where: { employeeId }
-      })
+        where: { employeeId },
+      });
 
       if (existingEmployee) {
-        return NextResponse.json({ error: 'Employee ID already exists' }, { status: 400 })
+        throw new ConflictError('Employee ID already exists');
       }
     }
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email }
-    })
+      where: { email },
+    });
 
     if (existingUser) {
-      return NextResponse.json({ error: 'User with this email already exists' }, { status: 400 })
+      throw new ConflictError('User with this email already exists');
     }
 
     // Validate manager exists if provided
     if (managerId) {
       const manager = await prisma.user.findUnique({
-        where: { id: managerId }
-      })
+        where: { id: managerId },
+      });
 
       if (!manager) {
-        return NextResponse.json({ error: 'Manager not found' }, { status: 400 })
+        throw new BadRequestError('Manager not found');
       }
     }
 
-    const user = await prisma.user.create({
+    const newUser = await prisma.user.create({
       data: {
         email,
-        name,
-        employeeId: employeeId || null,
-        department: department || null,
-        role: role || 'USER',
-        managerId: managerId || null,
-        isActive: true
+        employeeId,
+        managerId,
+        ...userData,
+        isActive: true,
       },
       select: {
         id: true,
@@ -152,31 +118,28 @@ export async function POST(request: NextRequest) {
         role: true,
         isActive: true,
         createdAt: true,
-        updatedAt: true
-      }
-    })
+        updatedAt: true,
+      },
+    });
 
     // Log the action
     await prisma.auditLog.create({
       data: {
         action: 'CREATE_USER',
         entity: 'User',
-        entityId: user.id,
+        entityId: newUser.id,
         details: {
-          email: user.email,
-          name: user.name,
-          employeeId: user.employeeId,
-          department: user.department,
-          role: user.role,
-          managerId: managerId
+          email: newUser.email,
+          name: newUser.name,
+          employeeId: newUser.employeeId,
+          department: newUser.department,
+          role: newUser.role,
+          managerId,
         },
-        userId: session.user.id,
-      }
-    })
+        userId: currentUser.id,
+      },
+    });
 
-    return NextResponse.json(user, { status: 201 })
-  } catch (error) {
-    console.error('Error creating user:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return createdResponse(newUser, 'User created successfully');
   }
-}
+);

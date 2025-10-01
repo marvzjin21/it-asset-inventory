@@ -1,40 +1,36 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/prisma'
-import { generateNextAssetTag } from '@/lib/assetHelpers'
+import { NextRequest } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { generateNextAssetTag } from '@/lib/assetHelpers';
+import { createHandler } from '@/lib/middleware';
+import { createAssetSchema, assetQuerySchema } from '@/lib/validations';
+import { successResponse, createdResponse } from '@/lib/errors';
+import { Prisma } from '@prisma/client';
 
-export async function GET(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions)
+export const GET = createHandler(
+  {
+    requireAuth: true,
+    querySchema: assetQuerySchema,
+    rateLimit: 'query',
+  },
+  async ({ query }) => {
+    const { limit = 50, offset = 0, status, category, condition, search } = query;
 
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
+    // Build filter conditions with proper typing
+    const where: Prisma.AssetWhereInput = {};
 
-    const searchParams = request.nextUrl.searchParams
-    const limit = parseInt(searchParams.get('limit') || '50')
-    const offset = parseInt(searchParams.get('offset') || '0')
-    const status = searchParams.get('status')
-    const category = searchParams.get('category')
-    const condition = searchParams.get('condition')
-    const search = searchParams.get('search')
+    if (status) where.status = status;
+    if (category) where.category = category;
+    if (condition) where.condition = condition;
 
-    // Build filter conditions
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const where: any = {}
-    if (status) where.status = status
-    if (category) where.category = category
-    if (condition) where.condition = condition
     if (search) {
       where.OR = [
-        { assetTag: { contains: search } },
-        { name: { contains: search } },
-        { brand: { contains: search } },
-        { model: { contains: search } },
-        { serialNumber: { contains: search } },
-        { location: { contains: search } },
-      ]
+        { assetTag: { contains: search, mode: 'insensitive' } },
+        { name: { contains: search, mode: 'insensitive' } },
+        { brand: { contains: search, mode: 'insensitive' } },
+        { model: { contains: search, mode: 'insensitive' } },
+        { serialNumber: { contains: search, mode: 'insensitive' } },
+        { location: { contains: search, mode: 'insensitive' } },
+      ];
     }
 
     const [assets, total] = await Promise.all([
@@ -42,74 +38,68 @@ export async function GET(request: NextRequest) {
         where,
         include: {
           createdBy: {
-            select: { id: true, name: true, email: true }
+            select: { id: true, name: true, email: true },
           },
           updatedBy: {
-            select: { id: true, name: true, email: true }
-          }
+            select: { id: true, name: true, email: true },
+          },
         },
         orderBy: { createdAt: 'desc' },
         take: limit,
         skip: offset,
       }),
-      prisma.asset.count({ where })
-    ])
+      prisma.asset.count({ where }),
+    ]);
 
-    return NextResponse.json({
-      assets,
-      pagination: {
-        total,
-        limit,
-        offset,
-        hasMore: offset + limit < total,
-      }
-    })
-  } catch (error) {
-    console.error('Error fetching assets:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return successResponse(
+      {
+        assets,
+        pagination: {
+          total,
+          limit,
+          offset,
+          hasMore: offset + limit < total,
+        },
+      },
+      'Assets retrieved successfully'
+    );
   }
-}
+);
 
-export async function POST(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions)
-    const user = session?.user as { id: string; role: string } | undefined;
-
-    if (!user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const body = await request.json()
-
+export const POST = createHandler(
+  {
+    requireAuth: true,
+    bodySchema: createAssetSchema,
+    rateLimit: 'mutation',
+  },
+  async ({ body, user }) => {
     // Generate the next asset tag automatically
-    const assetTag = await generateNextAssetTag()
+    const assetTag = await generateNextAssetTag();
 
     const asset = await prisma.asset.create({
       data: {
         ...body,
-        assetTag, // Use the auto-generated asset tag
+        assetTag,
         createdById: user.id,
       },
       include: {
         createdBy: {
-          select: { id: true, name: true, email: true }
-        }
-      }
-    })
+          select: { id: true, name: true, email: true },
+        },
+      },
+    });
 
+    // Create audit log
     await prisma.auditLog.create({
       data: {
         action: 'CREATE_ASSET',
         entity: 'Asset',
         entityId: asset.id,
         details: { assetTag: asset.assetTag, name: asset.name },
-        userId: session.user.id,
-      }
-    })
+        userId: user.id,
+      },
+    });
 
-    return NextResponse.json(asset, { status: 201 })
-  } catch (error) {
-    console.error('Error creating asset:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return createdResponse(asset, 'Asset created successfully');
   }
-}
+);

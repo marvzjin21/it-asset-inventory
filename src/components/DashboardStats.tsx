@@ -67,8 +67,9 @@ export default function DashboardStats({ onNavigate }: DashboardStatsProps) {
     try {
       const response = await fetch('/api/dashboard/stats')
       if (response.ok) {
-        const data = await response.json()
-        setStats(data)
+        const result = await response.json()
+        // API returns {data: stats, message: ...}
+        setStats(result.data)
       }
     } catch (error) {
       console.error('Error fetching dashboard stats:', error)

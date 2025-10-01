@@ -43,9 +43,9 @@ export default function NotificationBell() {
     try {
       const response = await fetch('/api/notifications?limit=20')
       if (response.ok) {
-        const data = await response.json()
-        setNotifications(data.notifications)
-        setUnreadCount(data.unreadCount)
+        const result = await response.json()
+        const notificationsData = result.data?.notifications || result.notifications || []; setNotifications(Array.isArray(notificationsData) ? notificationsData : [])
+        setUnreadCount(result.data?.unreadCount || result.unreadCount || 0)
       }
     } catch (error) {
       console.error('Error fetching notifications:', error)

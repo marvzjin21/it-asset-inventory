@@ -56,7 +56,7 @@ export default function AccountabilityFormList({
 
       const response = await fetch(`/api/accountability-forms?${params.toString()}`);
       if (response.ok) {
-        const data = await response.json();
+        const result = await response.json();
         setForms(data.forms || []);
       }
     } catch (error) {
@@ -78,8 +78,8 @@ export default function AccountabilityFormList({
         setForms(forms.filter((f) => f.id !== formId));
         setSelectedForm(null);
       } else {
-        const data = await response.json();
-        alert(data.error || 'Failed to delete form');
+        const result = await response.json();
+        alert(result.error || result.data?.error || 'Failed to delete form');
       }
     } catch (error) {
       console.error('Error deleting form:', error);

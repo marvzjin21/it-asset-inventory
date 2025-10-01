@@ -85,14 +85,14 @@ export default function AssignmentForm({ onCancel, onSave }: AssignmentFormProps
         body: JSON.stringify(formData),
       })
 
-      const data = await response.json()
+      const result = await response.json()
 
       if (response.ok) {
         // Show accountability form after successful assignment
         setCreatedAssignment(data)
         setShowAccountabilityForm(true)
       } else {
-        setError(data.error || 'Failed to create assignment')
+        setError(result.error || result.data?.error || 'Failed to create assignment')
       }
     } catch (error) {
       console.error('Error creating assignment:', error)

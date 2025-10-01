@@ -46,8 +46,8 @@ export default function AssetDocuments({ assetId, onClose }: AssetDocumentsProps
     try {
       const response = await fetch(`/api/assets/${assetId}/documents`)
       if (response.ok) {
-        const data = await response.json()
-        setDocuments(data)
+        const result = await response.json()
+        const documentsData = result.data || result; setDocuments(Array.isArray(documentsData) ? documentsData : [])
       }
     } catch (error) {
       console.error('Error fetching documents:', error)

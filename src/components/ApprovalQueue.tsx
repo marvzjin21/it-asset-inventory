@@ -66,8 +66,8 @@ export default function ApprovalQueue() {
     try {
       const response = await fetch('/api/approvals/pending')
       if (response.ok) {
-        const data = await response.json()
-        setPendingApprovals(data)
+        const result = await response.json()
+        const approvalsData = result.data || result; setPendingApprovals(Array.isArray(approvalsData) ? approvalsData : [])
       }
     } catch (error) {
       console.error('Error fetching pending approvals:', error)

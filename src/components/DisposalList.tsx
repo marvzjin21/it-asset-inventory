@@ -34,12 +34,14 @@ export default function DisposalList() {
     try {
       const response = await fetch('/api/disposals')
       if (response.ok) {
-        const data = await response.json()
-        // Handle paginated response
-        setDisposals(data.disposals || data)
+        const result = await response.json()
+        // API returns {data: ..., message: ...}
+        const disposalsData = result.data?.disposals || result.disposals || result.data || []
+        setDisposals(Array.isArray(disposalsData) ? disposalsData : [])
       }
     } catch (error) {
       console.error('Error fetching disposals:', error)
+      setDisposals([])
     } finally {
       setLoading(false)
     }

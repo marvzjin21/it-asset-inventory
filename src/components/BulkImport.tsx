@@ -97,16 +97,17 @@ export default function BulkImport({ onSuccess }: { onSuccess?: () => void }) {
         body: JSON.stringify({ assets }),
       });
 
-      const data = await response.json();
+      const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Import failed');
+        throw new Error(result.error || result.data?.error || 'Import failed');
       }
 
-      setResults(data.results);
-      setSummary(data.summary);
+      const importData = result.data || result;
+      setResults(importData.results || []);
+      setSummary(importData.summary || {});
 
-      if (data.summary.failed === 0 && onSuccess) {
+      if (importData.summary?.failed === 0 && onSuccess) {
         setTimeout(() => {
           onSuccess();
         }, 2000);
@@ -133,7 +134,7 @@ export default function BulkImport({ onSuccess }: { onSuccess?: () => void }) {
         a.remove();
         window.URL.revokeObjectURL(url);
       } else {
-        const data = await response.json();
+        const result = await response.json();
         const json = JSON.stringify(data.template, null, 2);
         const blob = new Blob([json], { type: 'application/json' });
         const url = window.URL.createObjectURL(blob);

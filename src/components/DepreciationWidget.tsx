@@ -20,7 +20,7 @@ export default function DepreciationWidget() {
     try {
       const response = await fetch('/api/depreciation/summary');
       if (response.ok) {
-        const data = await response.json();
+        const result = await response.json();
         setSummary(data);
       }
     } catch (error) {

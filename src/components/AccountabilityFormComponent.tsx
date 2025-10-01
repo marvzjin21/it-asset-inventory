@@ -102,8 +102,8 @@ export default function AccountabilityFormComponent({
       });
 
       if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Failed to submit form');
+        const result = await response.json();
+        throw new Error(result.error || result.data?.error || 'Failed to submit form');
       }
 
       // Success

@@ -1,18 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/prisma'
+import { prisma } from '@/lib/prisma';
+import { createHandler } from '@/lib/middleware';
+import { successResponse } from '@/lib/errors';
+import { cache, CacheKeys, CacheTTL } from '@/lib/cache';
 
-export async function GET(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    // Get all statistics in parallel for better performance
-    const [
+async function fetchDashboardStats() {
+  // Get all statistics in parallel for better performance
+  const [
       totalAssets,
       availableAssets,
       assignedAssets,
@@ -120,59 +113,71 @@ export async function GET(request: NextRequest) {
       })
     ])
 
-    // Calculate utilization rate
-    const utilizationRate = totalAssets > 0 ? Math.round((assignedAssets / totalAssets) * 100) : 0
+  // Calculate utilization rate
+  const utilizationRate =
+    totalAssets > 0 ? Math.round((assignedAssets / totalAssets) * 100) : 0;
 
-    const stats = {
-      assets: {
-        total: totalAssets,
-        available: availableAssets,
-        assigned: assignedAssets,
-        inRepair: inRepairAssets,
-        disposed: disposedAssets,
-        utilizationRate
-      },
-      users: {
-        total: totalUsers,
-        active: activeUsers
-      },
-      assignments: {
-        active: activeAssignments
-      },
-      disposals: {
-        total: totalDisposals
-      },
-      breakdown: {
-        assetsByCategory: assetsByCategory.map(item => ({
-          category: item.category,
-          count: item._count.category
-        }))
-      },
-      recent: {
-        assignments: recentAssignments.map(assignment => ({
-          id: assignment.id,
-          assetTag: assignment.asset.assetTag,
-          assetName: assignment.asset.name,
-          assigneeName: assignment.assignee.name || assignment.assignee.email,
-          assigneeEmail: assignment.assignee.email,
-          createdAt: assignment.createdAt
-        })),
-        disposals: recentDisposals.map(disposal => ({
-          id: disposal.id,
-          assetTag: disposal.asset.assetTag,
-          assetName: disposal.asset.name,
-          category: disposal.asset.category,
-          method: disposal.method,
-          reason: disposal.reason,
-          disposedByName: disposal.disposedBy.name || disposal.disposedBy.email,
-          disposalDate: disposal.disposalDate
-        }))
-      }
-    }
-
-    return NextResponse.json(stats)
-  } catch (error) {
-    console.error('Error fetching dashboard stats:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-  }
+  return {
+    assets: {
+      total: totalAssets,
+      available: availableAssets,
+      assigned: assignedAssets,
+      inRepair: inRepairAssets,
+      disposed: disposedAssets,
+      utilizationRate,
+    },
+    users: {
+      total: totalUsers,
+      active: activeUsers,
+    },
+    assignments: {
+      active: activeAssignments,
+    },
+    disposals: {
+      total: totalDisposals,
+    },
+    breakdown: {
+      assetsByCategory: assetsByCategory.map((item) => ({
+        category: item.category,
+        count: item._count.category,
+      })),
+    },
+    recent: {
+      assignments: recentAssignments.map((assignment) => ({
+        id: assignment.id,
+        assetTag: assignment.asset.assetTag,
+        assetName: assignment.asset.name,
+        assigneeName: assignment.assignee.name || assignment.assignee.email,
+        assigneeEmail: assignment.assignee.email,
+        createdAt: assignment.createdAt,
+      })),
+      disposals: recentDisposals.map((disposal) => ({
+        id: disposal.id,
+        assetTag: disposal.asset.assetTag,
+        assetName: disposal.asset.name,
+        category: disposal.asset.category,
+        method: disposal.method,
+        reason: disposal.reason,
+        disposedByName: disposal.disposedBy.name || disposal.disposedBy.email,
+        disposalDate: disposal.disposalDate,
+      })),
+    },
+  };
 }
+
+export const GET = createHandler(
+  {
+    requireAuth: true,
+    rateLimit: 'query',
+  },
+  async () => {
+    // Use cache with 1-minute TTL for dashboard stats
+    const stats = await cache.getOrSet(
+      CacheKeys.dashboardStats(),
+      fetchDashboardStats,
+      CacheTTL.DASHBOARD
+    );
+
+    return successResponse(stats, 'Dashboard stats retrieved successfully');
+  }
+);

@@ -35,7 +35,7 @@ export default function AssetHistory({ assetId, onClose }: AssetHistoryProps) {
     try {
       const response = await fetch(`/api/assets/${assetId}/history`)
       if (response.ok) {
-        const data = await response.json()
+        const result = await response.json()
         setAsset(data.asset)
         setTimeline(data.timeline)
         setStats(data.stats)

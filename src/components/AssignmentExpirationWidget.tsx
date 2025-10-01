@@ -46,7 +46,7 @@ export default function AssignmentExpirationWidget() {
     try {
       const response = await fetch('/api/assignments/check?days=7');
       if (response.ok) {
-        const data = await response.json();
+        const result = await response.json();
         setStatus(data);
       }
     } catch (error) {
@@ -68,9 +68,9 @@ export default function AssignmentExpirationWidget() {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const result = await response.json();
         alert(
-          `Assignment check completed!\nAssignments checked: ${data.assignmentsChecked}\nNotifications created: ${data.notificationsCreated}`
+          `Assignment check completed!\nAssignments checked: ${result.data?.assignmentsChecked || result.assignmentsChecked}\nNotifications created: ${result.data?.notificationsCreated || result.notificationsCreated}`
         );
         fetchStatus();
       } else {

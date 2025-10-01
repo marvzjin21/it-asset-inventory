@@ -19,6 +19,7 @@ model User {
   department Department?
   role       Role        @default(USER)
   isActive   Boolean     @default(true)
+  deletedAt  DateTime?   // Soft delete timestamp
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
 
@@ -41,6 +42,13 @@ model User {
   approvalRequestsCreated ApprovalRequest[] @relation("RequestedBy")
   approvalStepsAssigned   ApprovalStep[]    @relation("ApproverUser")
 
+  @@index([email])
+  @@index([role])
+  @@index([isActive])
+  @@index([department])
+  @@index([managerId])
+  @@index([createdAt])
+  @@index([deletedAt])
   @@map("users")
 }
 
@@ -72,6 +80,7 @@ model Asset {
   lastDepreciationDate DateTime? // Last time depreciation was calculated
 
   notes         String?
+  deletedAt     DateTime?     // Soft delete timestamp
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -88,6 +97,18 @@ model Asset {
   documents     AssetDocument[]
   approvalRequests ApprovalRequest[]
 
+  @@index([assetTag])
+  @@index([status])
+  @@index([category])
+  @@index([condition])
+  @@index([name])
+  @@index([brand])
+  @@index([serialNumber])
+  @@index([createdById])
+  @@index([createdAt])
+  @@index([warrantyExpiration])
+  @@index([purchaseDate])
+  @@index([deletedAt])
   @@map("assets")
 }
 
@@ -108,6 +129,12 @@ model Assignment {
   assigneeId  String
   approvalRequest ApprovalRequest?
 
+  @@index([assetId])
+  @@index([assigneeId])
+  @@index([status])
+  @@index([startDate])
+  @@index([endDate])
+  @@index([createdAt])
   @@map("assignments")
 }
 
@@ -156,6 +183,11 @@ model AuditLog {
   user      User     @relation(fields: [userId], references: [id])
   userId    String
 
+  @@index([userId])
+  @@index([entity])
+  @@index([entityId])
+  @@index([action])
+  @@index([timestamp])
   @@map("audit_logs")
 }
 
@@ -186,6 +218,13 @@ model Repair {
   assignedToId      String?
   approvalRequest   ApprovalRequest?
 
+  @@index([assetId])
+  @@index([status])
+  @@index([priority])
+  @@index([reportedById])
+  @@index([assignedToId])
+  @@index([createdAt])
+  @@index([completionDate])
   @@map("repairs")
 }
 

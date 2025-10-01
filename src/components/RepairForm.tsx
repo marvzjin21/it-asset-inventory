@@ -94,13 +94,13 @@ export default function RepairForm({ onCancel, onSave }: RepairFormProps) {
         }),
       })
 
-      const data = await response.json()
+      const result = await response.json()
 
       if (response.ok) {
         onSave?.()
         onCancel()
       } else {
-        setError(data.error || 'Failed to create repair request')
+        setError(result.error || result.data?.error || 'Failed to create repair request')
       }
     } catch (error) {
       console.error('Error creating repair:', error)

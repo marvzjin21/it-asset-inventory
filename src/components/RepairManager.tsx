@@ -56,9 +56,9 @@ export default function RepairManager() {
     try {
       const response = await fetch('/api/repairs')
       if (response.ok) {
-        const data = await response.json()
+        const result = await response.json()
         // Handle paginated response
-        setRepairs(data.repairs || data)
+        const repairsData = result.data?.repairs || result.repairs || []; setRepairs(Array.isArray(repairsData) ? repairsData : [])
       }
     } catch (error) {
       console.error('Error fetching repairs:', error)

@@ -49,7 +49,7 @@ export default function ApprovalHistory() {
     try {
       const response = await fetch('/api/approvals?limit=20')
       if (response.ok) {
-        const data = await response.json()
+        const result = await response.json()
         setRequests(data)
       }
     } catch (error) {

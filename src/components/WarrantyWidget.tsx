@@ -42,7 +42,7 @@ export default function WarrantyWidget() {
     try {
       const response = await fetch('/api/warranty/status?days=30');
       if (response.ok) {
-        const data = await response.json();
+        const result = await response.json();
         setWarrantyStatus(data);
       }
     } catch (error) {
@@ -64,9 +64,9 @@ export default function WarrantyWidget() {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const result = await response.json();
         alert(
-          `Warranty check completed!\nAssets checked: ${data.assetsChecked}\nNotifications created: ${data.notificationsCreated}`
+          `Warranty check completed!\nAssets checked: ${result.data?.assetsChecked || result.assetsChecked}\nNotifications created: ${result.data?.notificationsCreated || result.notificationsCreated}`
         );
         // Refresh warranty status after check
         fetchWarrantyStatus();

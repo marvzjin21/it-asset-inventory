@@ -1,138 +1,116 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/prisma'
+import { NextRequest } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { createHandler } from '@/lib/middleware';
+import { updateAssetSchema, idParamSchema } from '@/lib/validations';
+import { successResponse, NotFoundError, noContentResponse } from '@/lib/errors';
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const { id } = await params;
-
+export const GET = createHandler(
+  {
+    requireAuth: true,
+    paramsSchema: idParamSchema,
+  },
+  async ({ params }) => {
     const asset = await prisma.asset.findUnique({
-      where: { id },
+      where: { id: params.id },
       include: {
         createdBy: {
-          select: { id: true, name: true, email: true }
+          select: { id: true, name: true, email: true },
         },
         updatedBy: {
-          select: { id: true, name: true, email: true }
+          select: { id: true, name: true, email: true },
         },
         assignments: {
           include: {
             assignee: {
-              select: { id: true, name: true, email: true }
-            }
-          }
-        }
-      }
-    })
+              select: { id: true, name: true, email: true },
+            },
+          },
+        },
+      },
+    });
 
     if (!asset) {
-      return NextResponse.json({ error: 'Asset not found' }, { status: 404 })
+      throw new NotFoundError('Asset', params.id);
     }
 
-    return NextResponse.json(asset)
-  } catch (error) {
-    console.error('Error fetching asset:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return successResponse(asset, 'Asset retrieved successfully');
   }
-}
+);
 
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const { id } = await params;
-    const body = await request.json()
-
+export const PUT = createHandler(
+  {
+    requireAuth: true,
+    bodySchema: updateAssetSchema,
+    paramsSchema: idParamSchema,
+  },
+  async ({ body, params, user }) => {
     // Remove assetTag from body to prevent overriding the existing one
-    const { assetTag, ...updateData } = body
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { assetTag, ...updateData } = body as typeof body & { assetTag?: string };
 
     const asset = await prisma.asset.update({
-      where: { id },
+      where: { id: params.id },
       data: {
         ...updateData,
-        updatedById: session.user.id,
+        updatedById: user.id,
       },
       include: {
         createdBy: {
-          select: { id: true, name: true, email: true }
+          select: { id: true, name: true, email: true },
         },
         updatedBy: {
-          select: { id: true, name: true, email: true }
-        }
-      }
-    })
+          select: { id: true, name: true, email: true },
+        },
+      },
+    });
 
+    // Create audit log
     await prisma.auditLog.create({
       data: {
         action: 'UPDATE_ASSET',
         entity: 'Asset',
         entityId: asset.id,
         details: { assetTag: asset.assetTag, name: asset.name },
-        userId: session.user.id,
-      }
-    })
+        userId: user.id,
+      },
+    });
 
-    return NextResponse.json(asset)
-  } catch (error) {
-    console.error('Error updating asset:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return successResponse(asset, 'Asset updated successfully');
   }
-}
+);
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await params;
-    const session = await getServerSession(authOptions)
-
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
+export const DELETE = createHandler(
+  {
+    requireAuth: true,
+    allowedRoles: ['IT_STAFF', 'ADMIN'],
+    paramsSchema: idParamSchema,
+  },
+  async ({ params, user }) => {
+    // Check if asset exists
     const asset = await prisma.asset.findUnique({
-      where: { id }
-    })
+      where: { id: params.id },
+    });
 
     if (!asset) {
-      return NextResponse.json({ error: 'Asset not found' }, { status: 404 })
+      throw new NotFoundError('Asset', params.id);
     }
 
+    // Delete asset
     await prisma.asset.delete({
-      where: { id }
-    })
+      where: { id: params.id },
+    });
 
+    // Create audit log
     await prisma.auditLog.create({
       data: {
         action: 'DELETE_ASSET',
         entity: 'Asset',
         entityId: asset.id,
         details: { assetTag: asset.assetTag, name: asset.name },
-        userId: session.user.id,
-      }
-    })
+        userId: user.id,
+      },
+    });
 
-    return NextResponse.json({ message: 'Asset deleted successfully' })
-  } catch (error) {
-    console.error('Error deleting asset:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    return noContentResponse();
   }
-}
+);

@@ -85,13 +85,13 @@ export default function UserForm({ user, onCancel, onSave }: UserFormProps) {
         body: JSON.stringify(submitData),
       })
 
-      const data = await response.json()
+      const result = await response.json()
 
       if (response.ok) {
         onSave?.()
         onCancel()
       } else {
-        setError(data.error || 'Failed to save user')
+        setError(result.error || result.data?.error || 'Failed to save user')
       }
     } catch (error) {
       console.error('Error saving user:', error)

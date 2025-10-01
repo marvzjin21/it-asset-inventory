@@ -39,8 +39,8 @@ export default function StockLevelWidget() {
     try {
       const response = await fetch(`/api/stock?filter=${filter}`);
       if (response.ok) {
-        const data = await response.json();
-        setStockData(data);
+        const result = await response.json();
+        const stockData = result.data || result; setStockData(stockData);
       }
     } catch (error) {
       console.error('Error fetching stock levels:', error);
@@ -60,9 +60,9 @@ export default function StockLevelWidget() {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const result = await response.json();
         alert(
-          `Stock check completed!\nLow stock categories: ${data.lowStockCategories?.length || 0}\nNotifications created: ${data.notificationsCreated}`
+          `Stock check completed!\nLow stock categories: ${result.data?.lowStockCategories || result.lowStockCategories?.length || 0}\nNotifications created: ${result.data?.notificationsCreated || result.notificationsCreated}`
         );
         fetchStockLevels();
       } else {

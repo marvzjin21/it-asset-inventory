@@ -44,9 +44,9 @@ export default function UserManagement() {
     try {
       const response = await fetch('/api/users')
       if (response.ok) {
-        const data = await response.json()
+        const result = await response.json()
         // Handle paginated response
-        setUsers(data.users || data)
+        const usersData = result.data?.users || result.users || []; setUsers(Array.isArray(usersData) ? usersData : [])
       }
     } catch (error) {
       console.error('Error fetching users:', error)

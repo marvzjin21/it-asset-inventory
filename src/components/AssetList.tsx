@@ -60,12 +60,14 @@ export default function AssetList() {
     try {
       const response = await fetch('/api/assets')
       if (response.ok) {
-        const data = await response.json()
-        // Handle paginated response
-        setAssets(data.assets || data)
+        const result = await response.json()
+        // API returns {data: {assets: [], pagination: {}}, message: ...}
+        const assetsData = result.data?.assets || result.assets || []
+        setAssets(Array.isArray(assetsData) ? assetsData : [])
       }
     } catch (error) {
       console.error('Error fetching assets:', error)
+      setAssets([]) // Ensure assets is always an array
     } finally {
       setLoading(false)
     }

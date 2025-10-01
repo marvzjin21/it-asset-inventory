@@ -43,9 +43,9 @@ export default function AssignmentManager() {
     try {
       const response = await fetch('/api/assignments')
       if (response.ok) {
-        const data = await response.json()
+        const result = await response.json()
         // Handle paginated response
-        setAssignments(data.assignments || data)
+        const assignmentsData = result.data?.assignments || result.assignments || []; setAssignments(Array.isArray(assignmentsData) ? assignmentsData : [])
       }
     } catch (error) {
       console.error('Error fetching assignments:', error)
