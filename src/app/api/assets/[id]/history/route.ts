@@ -3,6 +3,16 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
+interface TimelineEvent {
+  id: string
+  type: string
+  timestamp: Date
+  icon: string
+  title: string
+  description: string
+  metadata?: Record<string, unknown>
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -59,7 +69,7 @@ export async function GET(
     }
 
     // Build timeline events from all history
-    const timelineEvents: any[] = []
+    const timelineEvents: TimelineEvent[] = []
 
     // Asset creation event
     timelineEvents.push({

@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { createApprovalRequest } from '@/lib/approvalHelpers'
-import { ApprovalRequestType } from '@prisma/client'
+import { ApprovalRequestType, Prisma } from '@prisma/client'
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     const disposedById = searchParams.get('disposedById')
 
     // Build filter conditions
-    const where: any = {}
+    const where: Prisma.DisposalRecordWhereInput = {}
     if (method) where.method = method
     if (reason) where.reason = reason
     if (disposedById) where.disposedById = disposedById

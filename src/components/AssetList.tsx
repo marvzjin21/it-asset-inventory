@@ -51,6 +51,7 @@ export default function AssetList() {
   const [showBulkActions, setShowBulkActions] = useState(false)
   const [bulkAction, setBulkAction] = useState('')
   const [viewingDocumentsFor, setViewingDocumentsFor] = useState<string | null>(null)
+  const [expandedAssetId, setExpandedAssetId] = useState<string | null>(null)
 
   useEffect(() => {
     fetchAssets()
@@ -707,91 +708,237 @@ export default function AssetList() {
               <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
                 Location
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
-                Actions
-              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800/40">
             {filteredAssets.map((asset) => (
-              <tr key={asset.id} className="hover:bg-zinc-800/30 transition-colors duration-200">
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <input
-                    type="checkbox"
-                    checked={selectedAssets.has(asset.id)}
-                    onChange={() => toggleSelectAsset(asset.id)}
-                    className="w-4 h-4 text-indigo-600 bg-zinc-700 border-zinc-600 rounded focus:ring-indigo-500 focus:ring-2 cursor-pointer"
-                  />
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap font-bold text-white">
-                  {asset.assetTag}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-white">
-                  {asset.name}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-gray-400">
-                  {asset.category}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-gray-400">
-                  {asset.brand} {asset.model}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className={`inline-flex px-3 py-1 text-xs font-bold rounded-full ${
-                    asset.condition === 'NEW' ? 'bg-green-500/20 text-green-300 border border-green-500/30' :
-                    asset.condition === 'EXCELLENT' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' :
-                    asset.condition === 'GOOD' ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30' :
-                    asset.condition === 'FAIR' ? 'bg-orange-500/20 text-orange-300 border border-orange-500/30' :
-                    'bg-red-500/20 text-red-300 border border-red-500/30'
-                  }`}>
-                    {asset.condition}
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className={`inline-flex px-3 py-1 text-xs font-bold rounded-full ${
-                    asset.status === 'AVAILABLE' ? 'bg-green-500/20 text-green-300 border border-green-500/30' :
-                    asset.status === 'ASSIGNED' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' :
-                    asset.status === 'IN_REPAIR' ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30' :
-                    'bg-gray-500/20 text-gray-300 border border-gray-500/30'
-                  }`}>
-                    {asset.status}
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-gray-400">
-                  {asset.location || '-'}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setViewingDocumentsFor(asset.id)}
-                      className="text-green-400 hover:text-green-300 font-semibold text-sm transition-colors"
-                      title="View Documents & Photos"
-                    >
-                      📁 Docs
-                    </button>
-                    <button
-                      onClick={() => setSelectedAssetId(asset.id)}
-                      className="text-cyan-400 hover:text-cyan-300 font-semibold text-sm transition-colors"
-                      title="View History"
-                    >
-                      📜 History
-                    </button>
-                    <button
-                      onClick={() => generateQRCode(asset)}
-                      className="text-indigo-400 hover:text-indigo-300 font-semibold text-sm transition-colors"
-                      title="Download QR Code"
-                    >
-                      📱 QR
-                    </button>
-                    <button
-                      onClick={() => printQRCode(asset)}
-                      className="text-purple-400 hover:text-purple-300 font-semibold text-sm transition-colors"
-                      title="Print QR Code"
-                    >
-                      🖨️ Print
-                    </button>
-                  </div>
-                </td>
-              </tr>
+              <>
+                <tr
+                  key={asset.id}
+                  onClick={() => setExpandedAssetId(expandedAssetId === asset.id ? null : asset.id)}
+                  className="hover:bg-zinc-800/30 transition-colors duration-200 cursor-pointer"
+                >
+                  <td className="px-6 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={selectedAssets.has(asset.id)}
+                      onChange={() => toggleSelectAsset(asset.id)}
+                      className="w-4 h-4 text-indigo-600 bg-zinc-700 border-zinc-600 rounded focus:ring-indigo-500 focus:ring-2 cursor-pointer"
+                    />
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap font-bold text-white">
+                    <div className="flex items-center gap-2">
+                      <span className={`transition-transform duration-200 ${expandedAssetId === asset.id ? 'rotate-90' : ''}`}>
+                        ▶
+                      </span>
+                      {asset.assetTag}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-white">
+                    {asset.name}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-gray-400">
+                    {asset.category}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-gray-400">
+                    {asset.brand} {asset.model}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`inline-flex px-3 py-1 text-xs font-bold rounded-full ${
+                      asset.condition === 'NEW' ? 'bg-green-500/20 text-green-300 border border-green-500/30' :
+                      asset.condition === 'EXCELLENT' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' :
+                      asset.condition === 'GOOD' ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30' :
+                      asset.condition === 'FAIR' ? 'bg-orange-500/20 text-orange-300 border border-orange-500/30' :
+                      'bg-red-500/20 text-red-300 border border-red-500/30'
+                    }`}>
+                      {asset.condition}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`inline-flex px-3 py-1 text-xs font-bold rounded-full ${
+                      asset.status === 'AVAILABLE' ? 'bg-green-500/20 text-green-300 border border-green-500/30' :
+                      asset.status === 'ASSIGNED' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' :
+                      asset.status === 'IN_REPAIR' ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30' :
+                      'bg-gray-500/20 text-gray-300 border border-gray-500/30'
+                    }`}>
+                      {asset.status}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-gray-400">
+                    {asset.location || '-'}
+                  </td>
+                </tr>
+
+                {/* Expanded Details Panel */}
+                {expandedAssetId === asset.id && (
+                  <tr key={`${asset.id}-details`} className="bg-gradient-to-r from-zinc-800/80 to-zinc-900/80 border-t-2 border-indigo-500/30">
+                    <td colSpan={8} className="px-6 py-8">
+                      <div className="space-y-6">
+                        {/* Header with close button */}
+                        <div className="flex items-center justify-between pb-4 border-b border-zinc-700/50">
+                          <div className="flex items-center gap-3">
+                            <span className="text-3xl">📦</span>
+                            <div>
+                              <h3 className="text-xl font-bold text-white">{asset.name}</h3>
+                              <p className="text-sm text-gray-400">{asset.assetTag}</p>
+                            </div>
+                          </div>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setExpandedAssetId(null)
+                            }}
+                            className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2"
+                          >
+                            <span>✕</span>
+                            <span>Close</span>
+                          </button>
+                        </div>
+
+                        {/* Asset Details Grid */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                          <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
+                            <div className="text-xs text-gray-400 mb-1">Category</div>
+                            <div className="text-white font-semibold">{asset.category}</div>
+                          </div>
+                          <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
+                            <div className="text-xs text-gray-400 mb-1">Type</div>
+                            <div className="text-white font-semibold">{asset.type}</div>
+                          </div>
+                          <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
+                            <div className="text-xs text-gray-400 mb-1">Brand/Model</div>
+                            <div className="text-white font-semibold">{asset.brand || '-'} {asset.model || ''}</div>
+                          </div>
+                          <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
+                            <div className="text-xs text-gray-400 mb-1">Serial Number</div>
+                            <div className="text-white font-semibold">{asset.serialNumber || '-'}</div>
+                          </div>
+                          <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
+                            <div className="text-xs text-gray-400 mb-1">Location</div>
+                            <div className="text-white font-semibold">{asset.location || '-'}</div>
+                          </div>
+                          <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
+                            <div className="text-xs text-gray-400 mb-1">Condition</div>
+                            <div>
+                              <span className={`inline-flex px-3 py-1 text-xs font-bold rounded-full ${
+                                asset.condition === 'NEW' ? 'bg-green-500/20 text-green-300 border border-green-500/30' :
+                                asset.condition === 'EXCELLENT' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' :
+                                asset.condition === 'GOOD' ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30' :
+                                asset.condition === 'FAIR' ? 'bg-orange-500/20 text-orange-300 border border-orange-500/30' :
+                                'bg-red-500/20 text-red-300 border border-red-500/30'
+                              }`}>
+                                {asset.condition}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
+                            <div className="text-xs text-gray-400 mb-1">Purchase Date</div>
+                            <div className="text-white font-semibold">
+                              {asset.purchaseDate ? new Date(asset.purchaseDate).toLocaleDateString() : '-'}
+                            </div>
+                          </div>
+                          <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
+                            <div className="text-xs text-gray-400 mb-1">Purchase Price</div>
+                            <div className="text-white font-semibold">
+                              {asset.purchasePrice ? `${asset.currency || ''} ${asset.purchasePrice.toLocaleString()}` : '-'}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Description */}
+                        {asset.description && (
+                          <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
+                            <div className="text-xs text-gray-400 mb-2">Description</div>
+                            <div className="text-white text-sm">{asset.description}</div>
+                          </div>
+                        )}
+
+                        {/* Assignment Info */}
+                        {asset.assignments && asset.assignments.find(a => a.status === 'ACTIVE') && (
+                          <div className="bg-blue-600/10 border border-blue-500/20 rounded-lg p-4">
+                            <div className="flex items-center gap-2 text-blue-300">
+                              <span className="text-lg">👤</span>
+                              <div className="flex-1">
+                                <div className="font-semibold text-sm">Currently Assigned To:</div>
+                                <div className="text-sm text-white mt-1">
+                                  {asset.assignments.find(a => a.status === 'ACTIVE')?.assignee.name || 'No Name'}
+                                  <span className="text-gray-400 ml-2">
+                                    ({asset.assignments.find(a => a.status === 'ACTIVE')?.assignee.email})
+                                  </span>
+                                  {asset.assignments.find(a => a.status === 'ACTIVE')?.assignee.department && (
+                                    <span className="text-gray-400 ml-2">
+                                      - {asset.assignments.find(a => a.status === 'ACTIVE')?.assignee.department}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Action Buttons */}
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-4 border-t border-zinc-700/50">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setViewingDocumentsFor(asset.id)
+                            }}
+                            className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-green-600/20 to-emerald-600/20 border border-green-500/30 rounded-xl hover:from-green-600/30 hover:to-emerald-600/30 transition-all duration-300 group"
+                          >
+                            <span className="text-2xl group-hover:scale-110 transition-transform">📁</span>
+                            <div className="text-left">
+                              <div className="text-white font-semibold text-sm">Documents</div>
+                              <div className="text-gray-400 text-xs">View files & photos</div>
+                            </div>
+                          </button>
+
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelectedAssetId(asset.id)
+                            }}
+                            className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-cyan-600/20 to-blue-600/20 border border-cyan-500/30 rounded-xl hover:from-cyan-600/30 hover:to-blue-600/30 transition-all duration-300 group"
+                          >
+                            <span className="text-2xl group-hover:scale-110 transition-transform">📜</span>
+                            <div className="text-left">
+                              <div className="text-white font-semibold text-sm">History</div>
+                              <div className="text-gray-400 text-xs">View timeline</div>
+                            </div>
+                          </button>
+
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              generateQRCode(asset)
+                            }}
+                            className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-indigo-600/20 to-purple-600/20 border border-indigo-500/30 rounded-xl hover:from-indigo-600/30 hover:to-purple-600/30 transition-all duration-300 group"
+                          >
+                            <span className="text-2xl group-hover:scale-110 transition-transform">📱</span>
+                            <div className="text-left">
+                              <div className="text-white font-semibold text-sm">QR Code</div>
+                              <div className="text-gray-400 text-xs">Download code</div>
+                            </div>
+                          </button>
+
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              printQRCode(asset)
+                            }}
+                            className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-purple-600/20 to-pink-600/20 border border-purple-500/30 rounded-xl hover:from-purple-600/30 hover:to-pink-600/30 transition-all duration-300 group"
+                          >
+                            <span className="text-2xl group-hover:scale-110 transition-transform">🖨️</span>
+                            <div className="text-left">
+                              <div className="text-white font-semibold text-sm">Print QR</div>
+                              <div className="text-gray-400 text-xs">Print label</div>
+                            </div>
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </>
             ))}
           </tbody>
         </table>

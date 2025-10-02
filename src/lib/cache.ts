@@ -122,10 +122,28 @@ class Cache {
 }
 
 // ============================================================================
-// Cache Singleton
+// Cache Singleton with Hot-Reload Protection
 // ============================================================================
 
-export const cache = new Cache();
+// In development, Next.js hot-reloads modules, which creates new Cache instances
+// This can cause memory leaks with multiple setInterval timers running
+// We use a global to persist the cache instance across hot-reloads
+const globalForCache = globalThis as unknown as {
+  cache: Cache | undefined
+}
+
+// Clean up existing cache instance on hot-reload (development only)
+if (process.env.NODE_ENV !== 'production' && globalForCache.cache) {
+  globalForCache.cache.destroy()
+}
+
+// Create or reuse cache instance
+export const cache = globalForCache.cache ?? new Cache()
+
+// Store in global for hot-reload persistence in development
+if (process.env.NODE_ENV !== 'production') {
+  globalForCache.cache = cache
+}
 
 // ============================================================================
 // Cache Key Builders

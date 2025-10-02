@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { createApprovalRequest } from '@/lib/approvalHelpers'
-import { ApprovalRequestType } from '@prisma/client'
+import { ApprovalRequestType, Prisma } from '@prisma/client'
 
 export async function GET(request: NextRequest) {
   try {
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     const assignedToId = searchParams.get('assignedToId')
 
     // Build filter conditions
-    const where: any = {}
+    const where: Prisma.RepairWhereInput = {}
     if (status) where.status = status
     if (priority) where.priority = priority
     if (assetId) where.assetId = assetId

@@ -89,11 +89,33 @@ class RateLimiter {
    */
   destroy(): void {
     clearInterval(this.cleanupInterval);
+    this.clear();
   }
 }
 
-// Singleton instance
-const rateLimiter = new RateLimiter();
+// ============================================================================
+// Rate Limiter Singleton with Hot-Reload Protection
+// ============================================================================
+
+// In development, Next.js hot-reloads modules, which creates new RateLimiter instances
+// This can cause memory leaks with multiple setInterval timers running
+// We use a global to persist the rate limiter instance across hot-reloads
+const globalForRateLimiter = globalThis as unknown as {
+  rateLimiter: RateLimiter | undefined
+}
+
+// Clean up existing rate limiter instance on hot-reload (development only)
+if (process.env.NODE_ENV !== 'production' && globalForRateLimiter.rateLimiter) {
+  globalForRateLimiter.rateLimiter.destroy()
+}
+
+// Create or reuse rate limiter instance
+const rateLimiter = globalForRateLimiter.rateLimiter ?? new RateLimiter()
+
+// Store in global for hot-reload persistence in development
+if (process.env.NODE_ENV !== 'production') {
+  globalForRateLimiter.rateLimiter = rateLimiter
+}
 
 // ============================================================================
 // Rate Limit Configurations

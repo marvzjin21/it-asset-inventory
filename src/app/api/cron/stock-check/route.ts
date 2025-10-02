@@ -6,7 +6,16 @@ export async function GET(request: NextRequest) {
   try {
     // Verify the request is from an authorized source
     const authHeader = request.headers.get('authorization');
-    const cronSecret = process.env.CRON_SECRET || 'your-secret-key-change-this';
+    const cronSecret = process.env.CRON_SECRET;
+
+    // Fail fast if CRON_SECRET is not configured
+    if (!cronSecret) {
+      console.error('CRON_SECRET environment variable is not set');
+      return NextResponse.json(
+        { error: 'Server configuration error' },
+        { status: 500 }
+      );
+    }
 
     if (authHeader !== `Bearer ${cronSecret}`) {
       return NextResponse.json(

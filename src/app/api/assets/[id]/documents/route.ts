@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { writeFile } from 'fs/promises'
+import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
+import sanitize from 'sanitize-filename'
+import { FileType } from '@prisma/client'
 
 // GET - Fetch all documents for an asset
 export async function GET(
@@ -88,18 +90,27 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid file type. Only images and PDFs are allowed.' }, { status: 400 })
     }
 
+    // Sanitize original filename to prevent path traversal attacks
+    const originalName = sanitize(file.name)
+    if (!originalName) {
+      return NextResponse.json({ error: 'Invalid filename' }, { status: 400 })
+    }
+
     // Generate unique filename
     const timestamp = Date.now()
-    const originalName = file.name
     const extension = path.extname(originalName)
     const fileName = `${assetId}_${timestamp}${extension}`
     const relativePath = `/uploads/assets/${fileName}`
+
+    // Ensure upload directory exists
+    const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'assets')
+    await mkdir(uploadDir, { recursive: true })
 
     // Convert file to buffer and save
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
 
-    const uploadPath = path.join(process.cwd(), 'public', 'uploads', 'assets', fileName)
+    const uploadPath = path.join(uploadDir, fileName)
     await writeFile(uploadPath, buffer)
 
     // Create document record
@@ -107,7 +118,7 @@ export async function POST(
       data: {
         fileName,
         originalName,
-        fileType: fileType as any || 'OTHER',
+        fileType: (fileType as FileType) || FileType.OTHER,
         fileSize: file.size,
         filePath: relativePath,
         mimeType: file.type,

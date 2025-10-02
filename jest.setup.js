@@ -22,3 +22,17 @@ expect.extend({
     }
   },
 });
+
+// Global teardown - cleanup singleton instances
+afterAll(async () => {
+  // Dynamically import and cleanup cache and rate limiter
+  try {
+    const { cache } = await import('./src/lib/cache');
+    const { rateLimiter } = await import('./src/lib/rateLimiter');
+
+    cache.destroy();
+    rateLimiter.destroy();
+  } catch (error) {
+    // Silently ignore if modules aren't loaded
+  }
+});
