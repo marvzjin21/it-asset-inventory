@@ -5,8 +5,9 @@ A production-ready web application for managing IT assets, built with Next.js, T
 ## Features
 
 ### Core Functionality
-- **Asset Management**: Create, update, and track IT assets with full lifecycle management
+- **Asset Management**: Create, update, and track IT assets with a refined, bulk-friendly UI and full lifecycle management
 - **Assignment Tracking**: Assign assets to users with accountability forms
+- **Guided Assignment Workflow**: Modern modal-based assignment creation with contextual asset/user detail cards
 - **Repair Management**: Track asset repairs with vendor and cost information
 - **Disposal Management**: Handle asset disposal with proper documentation
 - **Approval Workflow**: Multi-level approval system for asset requests
@@ -21,6 +22,7 @@ A production-ready web application for managing IT assets, built with Next.js, T
 - **Rate Limiting**: 5-tier rate limiting system (AUTH, API, MUTATION, QUERY, UPLOAD)
 - **Error Handling**: Comprehensive error handling with custom error classes
 - **Caching**: In-memory caching layer for optimal performance
+- **Cache Provider Abstraction**: Swap in Redis or another shared backend via the `CacheProvider` interface
 - **Soft Deletes**: Data recovery with soft delete system
 - **Structured Logging**: Context-aware logging with multiple levels
 - **Security**: RBAC, input validation, Prisma error sanitization
