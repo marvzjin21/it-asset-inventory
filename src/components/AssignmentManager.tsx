@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useSession } from 'next-auth/react'
 import AssignmentForm from './AssignmentForm'
 
 interface Assignment {
@@ -26,7 +25,6 @@ interface Assignment {
 }
 
 export default function AssignmentManager() {
-  const { data: session } = useSession()
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -93,15 +91,6 @@ export default function AssignmentManager() {
     return matchesSearch && matchesStatus
   })
 
-  if (showForm) {
-    return (
-      <AssignmentForm
-        onCancel={() => setShowForm(false)}
-        onSave={handleAssignmentSaved}
-      />
-    )
-  }
-
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -117,34 +106,53 @@ export default function AssignmentManager() {
   }
 
   return (
-    <div className="bg-zinc-900/60 backdrop-blur-xl border border-zinc-800/60 rounded-3xl shadow-2xl">
-      <div className="p-8 border-b border-zinc-800/60">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-3xl font-black text-white tracking-tight">📋 Assignment Manager</h2>
+    <div className="relative rounded-3xl border border-zinc-900 bg-zinc-950 shadow-xl">
+      <div className="border-b border-zinc-900 p-7">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-300">
+              <span className="text-lg">📋</span>
+            </div>
+            <div>
+              <h2 className="text-xl font-semibold text-white">Assignment Manager</h2>
+              <p className="text-xs uppercase tracking-[0.3em] text-gray-500">Track asset handovers</p>
+            </div>
+          </div>
           <button
             onClick={() => setShowForm(true)}
-            className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-purple-600 text-white px-6 py-3 rounded-xl hover:from-indigo-700 hover:via-indigo-600 hover:to-purple-700 font-bold transition-all duration-300 shadow-2xl shadow-indigo-500/50 hover:shadow-indigo-500/70 hover:scale-105 flex items-center gap-2"
+            className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-5 py-2.5 text-sm font-medium text-indigo-100 transition-colors hover:border-indigo-400 hover:text-white"
           >
-            <span>✓</span>
+            <span className="text-base">➕</span>
             <span>Create Assignment</span>
           </button>
         </div>
 
-        <div className="flex gap-4 mb-4">
-          <div className="flex-1">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1">
             <input
               type="text"
-              placeholder="Search assignments..."
+              placeholder="🔍 Search by asset, tag, or assignee..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-5 py-3 bg-zinc-800/50 border border-zinc-700/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-300"
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-5 py-3 text-sm text-white placeholder:text-gray-500 focus:border-indigo-500 focus:outline-none"
             />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 transition-colors hover:text-white"
+              >
+                ✕
+              </button>
+            )}
           </div>
-          <div>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-gray-300">
+            <span className="mr-2 text-xs uppercase tracking-[0.2em] text-gray-500">
+              Status
+            </span>
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-5 py-3 bg-zinc-800/50 border border-zinc-700/50 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-300"
+              className="bg-transparent text-sm text-white focus:outline-none"
             >
               <option value="ALL" className="bg-zinc-900">All Status</option>
               <option value="ACTIVE" className="bg-zinc-900">Active</option>
@@ -156,81 +164,75 @@ export default function AssignmentManager() {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-zinc-800/40">
+        <table className="w-full text-sm">
+          <thead className="bg-zinc-900/60">
             <tr>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">
                 Asset
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">
                 Assigned To
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">
                 Start Date
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">
                 Status
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">
                 Notes
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">
                 Actions
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-800/40">
+          <tbody className="divide-y divide-zinc-900">
             {filteredAssignments.map((assignment) => (
-              <tr key={assignment.id} className="hover:bg-zinc-800/30 transition-colors duration-200">
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div>
-                    <div className="font-bold text-white">
-                      {assignment.asset.assetTag}
-                    </div>
-                    <div className="text-sm text-gray-400">
-                      {assignment.asset.name} ({assignment.asset.category})
-                    </div>
+              <tr key={assignment.id} className="transition-colors hover:bg-zinc-900/50">
+                <td className="px-6 py-4 align-top text-sm text-white">
+                  <div className="font-semibold">{assignment.asset.assetTag}</div>
+                  <div className="text-xs text-gray-400">
+                    {assignment.asset.name} ({assignment.asset.category})
                   </div>
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div>
-                    <div className="font-semibold text-white">
-                      {assignment.assignee.name || 'No name set'}
-                    </div>
-                    <div className="text-sm text-gray-400">{assignment.assignee.email}</div>
+                <td className="px-6 py-4 align-top text-sm">
+                  <div className="font-medium text-white">
+                    {assignment.assignee.name || 'No name set'}
                   </div>
+                  <div className="text-xs text-gray-400">{assignment.assignee.email}</div>
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                  {new Date(assignment.startDate).toLocaleDateString()}
+                <td className="px-6 py-4 align-top text-sm text-gray-300">
+                  <div>{new Date(assignment.startDate).toLocaleDateString()}</div>
                   {assignment.endDate && (
                     <div className="text-xs text-gray-500">
                       Returned: {new Date(assignment.endDate).toLocaleDateString()}
                     </div>
                   )}
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className={`inline-flex px-3 py-1 text-xs font-bold rounded-full ${
-                    assignment.status === 'ACTIVE' ? 'bg-green-500/20 text-green-300 border border-green-500/30' :
-                    assignment.status === 'RETURNED' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' :
-                    'bg-gray-500/20 text-gray-300 border border-gray-500/30'
+                <td className="px-6 py-4 align-top">
+                  <span className={`inline-flex items-center rounded-md border px-3 py-1 text-xs font-semibold ${
+                    assignment.status === 'ACTIVE' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' :
+                    assignment.status === 'RETURNED' ? 'border-sky-500/30 bg-sky-500/10 text-sky-200' :
+                    'border-gray-500/30 bg-gray-500/10 text-gray-300'
                   }`}>
                     {assignment.status}
                   </span>
                 </td>
-                <td className="px-6 py-4 text-sm text-gray-400 max-w-xs">
+                <td className="px-6 py-4 text-sm text-gray-400">
                   {assignment.notes && (
                     <div className="mb-1">
-                      <strong className="text-gray-300">Assignment:</strong> {assignment.notes}
+                      <span className="text-gray-300">Assignment:</span> {assignment.notes}
                     </div>
                   )}
                   {assignment.returnNotes && (
                     <div>
-                      <strong className="text-gray-300">Return:</strong> {assignment.returnNotes}
+                      <span className="text-gray-300">Return:</span> {assignment.returnNotes}
                     </div>
                   )}
-                  {!assignment.notes && !assignment.returnNotes && <span className="text-gray-600">-</span>}
+                  {!assignment.notes && !assignment.returnNotes && <span className="text-gray-600">—</span>}
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                <td className="px-6 py-4 text-sm">
                   {assignment.status === 'ACTIVE' && (
                     <div>
                       {returningAsset === assignment.id ? (
@@ -239,13 +241,13 @@ export default function AssignmentManager() {
                             value={returnNotes}
                             onChange={(e) => setReturnNotes(e.target.value)}
                             placeholder="Return notes (optional)"
-                            className="w-full px-3 py-2 text-sm bg-zinc-800/50 border border-zinc-700/50 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:border-indigo-500 focus:outline-none"
                             rows={2}
                           />
-                          <div className="flex space-x-2">
+                          <div className="flex gap-2">
                             <button
                               onClick={() => handleReturnAsset(assignment.id)}
-                              className="text-sm bg-green-600 text-white px-3 py-1.5 rounded-lg hover:bg-green-700 font-semibold transition-all"
+                              className="inline-flex items-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition-colors hover:border-emerald-400"
                             >
                               Confirm Return
                             </button>
@@ -254,7 +256,7 @@ export default function AssignmentManager() {
                                 setReturningAsset(null)
                                 setReturnNotes('')
                               }}
-                              className="text-sm bg-zinc-700 text-white px-3 py-1.5 rounded-lg hover:bg-zinc-600 font-semibold transition-all"
+                              className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-gray-300 transition-colors hover:border-indigo-500/30 hover:text-white"
                             >
                               Cancel
                             </button>
@@ -263,7 +265,7 @@ export default function AssignmentManager() {
                       ) : (
                         <button
                           onClick={() => setReturningAsset(assignment.id)}
-                          className="text-indigo-400 hover:text-indigo-300 font-semibold transition-colors"
+                          className="text-indigo-300 transition-colors hover:text-indigo-200"
                         >
                           Return Asset
                         </button>
@@ -278,8 +280,25 @@ export default function AssignmentManager() {
       </div>
 
       {filteredAssignments.length === 0 && (
-        <div className="text-center py-12">
-          <p className="text-gray-500 font-medium">No assignments found matching your criteria.</p>
+        <div className="py-12 text-center text-sm text-gray-500">
+          No assignments found matching your criteria.
+        </div>
+      )}
+
+      {showForm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm"
+          onClick={() => setShowForm(false)}
+        >
+          <div
+            className="relative w-full max-w-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <AssignmentForm
+              onCancel={() => setShowForm(false)}
+              onSave={handleAssignmentSaved}
+            />
+          </div>
         </div>
       )}
     </div>

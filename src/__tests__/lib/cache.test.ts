@@ -1,4 +1,11 @@
-import { Cache, cache, CacheKeys, CacheTTL } from '@/lib/cache';
+import {
+  Cache,
+  cache,
+  CacheKeys,
+  CacheTTL,
+  setCacheProvider,
+  type CacheProvider,
+} from '@/lib/cache';
 
 describe('Cache', () => {
   let testCache: Cache;
@@ -7,72 +14,72 @@ describe('Cache', () => {
     testCache = new Cache();
   });
 
-  afterEach(() => {
-    testCache.destroy();
+  afterEach(async () => {
+    await testCache.destroy();
   });
 
   describe('Basic Operations', () => {
-    it('should set and get a value', () => {
-      testCache.set('key1', 'value1', 60);
-      const result = testCache.get('key1');
+    it('should set and get a value', async () => {
+      await testCache.set('key1', 'value1', 60);
+      const result = await testCache.get('key1');
 
       expect(result).toBe('value1');
     });
 
-    it('should return null for non-existent key', () => {
-      const result = testCache.get('nonexistent');
+    it('should return null for non-existent key', async () => {
+      const result = await testCache.get('nonexistent');
 
       expect(result).toBeNull();
     });
 
-    it('should delete a key', () => {
-      testCache.set('key1', 'value1', 60);
-      const deleted = testCache.delete('key1');
-      const result = testCache.get('key1');
+    it('should delete a key', async () => {
+      await testCache.set('key1', 'value1', 60);
+      const deleted = await testCache.delete('key1');
+      const result = await testCache.get('key1');
 
       expect(deleted).toBe(true);
       expect(result).toBeNull();
     });
 
-    it('should check if key exists', () => {
-      testCache.set('key1', 'value1', 60);
+    it('should check if key exists', async () => {
+      await testCache.set('key1', 'value1', 60);
 
-      expect(testCache.has('key1')).toBe(true);
-      expect(testCache.has('nonexistent')).toBe(false);
+      await expect(testCache.has('key1')).resolves.toBe(true);
+      await expect(testCache.has('nonexistent')).resolves.toBe(false);
     });
 
-    it('should clear all entries', () => {
-      testCache.set('key1', 'value1', 60);
-      testCache.set('key2', 'value2', 60);
-      testCache.clear();
+    it('should clear all entries', async () => {
+      await testCache.set('key1', 'value1', 60);
+      await testCache.set('key2', 'value2', 60);
+      await testCache.clear();
 
-      expect(testCache.has('key1')).toBe(false);
-      expect(testCache.has('key2')).toBe(false);
+      await expect(testCache.has('key1')).resolves.toBe(false);
+      await expect(testCache.has('key2')).resolves.toBe(false);
     });
   });
 
   describe('TTL (Time To Live)', () => {
     it('should expire after TTL', async () => {
-      testCache.set('key1', 'value1', 1); // 1 second TTL
+      await testCache.set('key1', 'value1', 1); // 1 second TTL
 
       // Initially exists
-      expect(testCache.get('key1')).toBe('value1');
+      expect(await testCache.get('key1')).toBe('value1');
 
       // Wait for expiration
       await new Promise((resolve) => setTimeout(resolve, 1100));
 
       // Should be expired
-      expect(testCache.get('key1')).toBeNull();
+      expect(await testCache.get('key1')).toBeNull();
     });
 
     it('should not expire before TTL', async () => {
-      testCache.set('key1', 'value1', 10); // 10 second TTL
+      await testCache.set('key1', 'value1', 10); // 10 second TTL
 
       // Wait 1 second
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
       // Should still exist
-      expect(testCache.get('key1')).toBe('value1');
+      expect(await testCache.get('key1')).toBe('value1');
     });
   });
 
@@ -96,7 +103,7 @@ describe('Cache', () => {
     });
 
     it('should return cached value if exists', async () => {
-      testCache.set('key1', 'cached-value', 60);
+      await testCache.set('key1', 'cached-value', 60);
 
       const fetchFn = async () => 'fetched-value';
       const result = await testCache.getOrSet('key1', fetchFn, 60);
@@ -116,25 +123,25 @@ describe('Cache', () => {
   });
 
   describe('Type Safety', () => {
-    it('should work with different types', () => {
-      testCache.set('string', 'value', 60);
-      testCache.set('number', 123, 60);
-      testCache.set('object', { foo: 'bar' }, 60);
-      testCache.set('array', [1, 2, 3], 60);
+    it('should work with different types', async () => {
+      await testCache.set('string', 'value', 60);
+      await testCache.set('number', 123, 60);
+      await testCache.set('object', { foo: 'bar' }, 60);
+      await testCache.set('array', [1, 2, 3], 60);
 
-      expect(testCache.get<string>('string')).toBe('value');
-      expect(testCache.get<number>('number')).toBe(123);
-      expect(testCache.get<{ foo: string }>('object')).toEqual({ foo: 'bar' });
-      expect(testCache.get<number[]>('array')).toEqual([1, 2, 3]);
+      expect(await testCache.get<string>('string')).toBe('value');
+      expect(await testCache.get<number>('number')).toBe(123);
+      expect(await testCache.get<{ foo: string }>('object')).toEqual({ foo: 'bar' });
+      expect(await testCache.get<number[]>('array')).toEqual([1, 2, 3]);
     });
   });
 
   describe('Statistics', () => {
-    it('should return cache statistics', () => {
-      testCache.set('key1', 'value1', 60);
-      testCache.set('key2', 'value2', 60);
+    it('should return cache statistics', async () => {
+      await testCache.set('key1', 'value1', 60);
+      await testCache.set('key2', 'value2', 60);
 
-      const stats = testCache.getStats();
+      const stats = await testCache.getStats();
 
       expect(stats.size).toBe(2);
       expect(stats.keys).toContain('key1');
@@ -185,13 +192,65 @@ describe('Cache TTL Constants', () => {
 });
 
 describe('Singleton Cache Instance', () => {
-  it('should use global cache instance', () => {
-    cache.set('test-key', 'test-value', 60);
-    const result = cache.get('test-key');
+  const originalCache = cache;
+
+  afterEach(async () => {
+    await cache.clear();
+    setCacheProvider(originalCache);
+  });
+
+  it('should use global cache instance', async () => {
+    await cache.set('test-key', 'test-value', 60);
+    const result = await cache.get('test-key');
 
     expect(result).toBe('test-value');
 
     // Clean up
-    cache.delete('test-key');
+    await cache.delete('test-key');
+  });
+
+  it('should allow swapping cache providers', async () => {
+    class CustomCache implements CacheProvider {
+      private map = new Map<string, unknown>();
+      async get<T>(key: string): Promise<T | null> {
+        return (this.map.get(key) as T) ?? null;
+      }
+      async set<T>(key: string, value: T, _ttlSeconds?: number): Promise<void> {
+        this.map.set(key, value);
+      }
+      async delete(key: string): Promise<boolean> {
+        return this.map.delete(key);
+      }
+      async has(key: string): Promise<boolean> {
+        return this.map.has(key);
+      }
+      async clear(): Promise<void> {
+        this.map.clear();
+      }
+      async getStats(): Promise<{ size: number; keys: string[] }> {
+        return { size: this.map.size, keys: Array.from(this.map.keys()) };
+      }
+      async getOrSet<T>(
+        key: string,
+        fetchFn: () => Promise<T>,
+        _ttlSeconds?: number
+      ): Promise<T> {
+        if (this.map.has(key)) {
+          return this.map.get(key) as T;
+        }
+        const value = await fetchFn();
+        this.map.set(key, value);
+        return value;
+      }
+      async destroy(): Promise<void> {
+        this.map.clear();
+      }
+    }
+
+    const customCache = new CustomCache();
+    setCacheProvider(customCache);
+
+    await cache.set('custom-key', 'custom-value', 60);
+    await expect(cache.has('custom-key')).resolves.toBe(true);
   });
 });

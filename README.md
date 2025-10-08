@@ -73,6 +73,9 @@ DATABASE_URL="file:./dev.db"
 NEXTAUTH_URL="http://localhost:3000"
 NEXTAUTH_SECRET="<generated-secret>"
 
+# Cron jobs
+CRON_SECRET="<generated-cron-secret>"
+
 # Google OAuth (optional)
 GOOGLE_CLIENT_ID=""
 GOOGLE_CLIENT_SECRET=""
@@ -116,6 +119,49 @@ npx prisma db push       # Push schema changes to database
 npx prisma studio        # Open Prisma Studio for database inspection
 npx prisma generate      # Generate Prisma client after schema changes
 ```
+
+## Background Jobs & Cron
+
+- Cron endpoints under `/api/cron/*` require the bearer token `CRON_SECRET`.
+- Generate and store this secret alongside your other environment variables. Example:
+  ```bash
+  export CRON_SECRET=$(openssl rand -base64 32)
+  ```
+- Include the header when scheduling jobs (Vercel Cron, GitHub Actions, etc.):
+  ```bash
+  curl -H "Authorization: Bearer $CRON_SECRET" https://your-app.vercel.app/api/cron/warranty-check
+  ```
+- Missing or mismatched secrets result in `401 Unauthorized`, helping prevent arbitrary execution.
+
+## Shared Cache Configuration
+
+The default cache is an in-memory singleton designed for local development. In multi-instance or serverless deployments you should register a distributed cache (Redis, Memcached, etc.) so dashboards and rate limits stay in sync.
+
+1. Install or provision a shared cache (e.g., Upstash Redis, AWS ElastiCache).
+2. Implement a provider that satisfies the `CacheProvider` interface exported from `src/lib/cache.ts`.
+3. Register the provider during application startup:
+   ```ts
+   // Example: src/lib/cache-redis.ts
+   import Redis from 'ioredis';
+   import { setCacheProvider, type CacheProvider } from '@/lib/cache';
+
+   class RedisCache implements CacheProvider {
+     constructor(private client: Redis, private prefix = 'itai:cache:') {}
+     async get<T>(key: string) { /* ... */ }
+     async set<T>(key: string, value: T, ttlSeconds = 300) {
+       await this.client.set(`${this.prefix}${key}`, JSON.stringify(value), 'EX', ttlSeconds);
+     }
+     // implement delete, has, clear, getStats, getOrSet, destroy...
+   }
+
+   if (process.env.REDIS_URL) {
+     const client = new Redis(process.env.REDIS_URL);
+     setCacheProvider(new RedisCache(client));
+   }
+   ```
+4. Import the setup module in `src/app/layout.tsx` or a custom server entry so it executes on boot.
+
+This pattern gives you full control over the backend technology while keeping the rest of the app unchanged.
 
 ## Database Schema
 

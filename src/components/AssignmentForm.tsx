@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useSession } from 'next-auth/react'
 import AccountabilityFormComponent from './AccountabilityFormComponent'
 
 interface Asset {
@@ -28,7 +27,6 @@ interface AssignmentFormProps {
 }
 
 export default function AssignmentForm({ onCancel, onSave }: AssignmentFormProps) {
-  const { data: session } = useSession()
   const [formData, setFormData] = useState({
     assetId: '',
     assigneeId: '',
@@ -55,13 +53,16 @@ export default function AssignmentForm({ onCancel, onSave }: AssignmentFormProps
       ])
 
       if (assetsResponse.ok && usersResponse.ok) {
-        const [assets, users] = await Promise.all([
+        const [assetsJson, usersJson] = await Promise.all([
           assetsResponse.json(),
           usersResponse.json()
         ])
 
-        setAvailableAssets(assets)
-        setActiveUsers(users)
+        const assetsData = assetsJson.data?.assets || assetsJson.assets || assetsJson
+        const usersData = usersJson.data?.users || usersJson.users || usersJson
+
+        setAvailableAssets(Array.isArray(assetsData) ? assetsData : [])
+        setActiveUsers(Array.isArray(usersData) ? usersData : [])
       }
     } catch (error) {
       console.error('Error fetching dropdown data:', error)
@@ -88,11 +89,20 @@ export default function AssignmentForm({ onCancel, onSave }: AssignmentFormProps
       const result = await response.json()
 
       if (response.ok) {
-        // Show accountability form after successful assignment
-        setCreatedAssignment(data)
+        const assignment =
+          result.data ||
+          result.assignment ||
+          result
+
+        setCreatedAssignment(assignment)
         setShowAccountabilityForm(true)
       } else {
-        setError(result.error || result.data?.error || 'Failed to create assignment')
+        const message =
+          result.error ||
+          result.message ||
+          result.data?.error ||
+          'Failed to create assignment'
+        setError(message)
       }
     } catch (error) {
       console.error('Error creating assignment:', error)
@@ -113,10 +123,44 @@ export default function AssignmentForm({ onCancel, onSave }: AssignmentFormProps
   const selectedAsset = availableAssets.find(asset => asset.id === formData.assetId)
   const selectedUser = activeUsers.find(user => user.id === formData.assigneeId)
 
+  const DetailItem = ({
+    label,
+    value,
+    variant = 'indigo',
+  }: {
+    label: string
+    value: string
+    variant?: 'indigo' | 'emerald'
+  }) => {
+    const palette =
+      variant === 'emerald'
+        ? {
+            label: 'text-emerald-200/70',
+            value: 'text-white',
+          }
+        : {
+            label: 'text-indigo-200/70',
+            value: 'text-white',
+          }
+
+    return (
+      <div>
+        <dt className={`text-xs ${palette.label}`}>{label}</dt>
+        <dd className={`text-sm font-medium ${palette.value}`}>{value || '—'}</dd>
+      </div>
+    )
+  }
+
   if (loadingData) {
     return (
-      <div className="bg-white rounded-lg shadow p-6">
-        <div className="text-center py-8">Loading available assets and users...</div>
+      <div className="rounded-2xl border border-zinc-900 bg-zinc-950 p-8">
+        <div className="flex items-center justify-center space-x-3 text-sm text-gray-400">
+          <svg className="h-5 w-5 animate-spin text-indigo-400" viewBox="0 0 24 24" fill="none">
+            <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
+          <span>Loading available assets and users…</span>
+        </div>
       </div>
     )
   }
@@ -145,46 +189,62 @@ export default function AssignmentForm({ onCancel, onSave }: AssignmentFormProps
   }
 
   return (
-    <div className="bg-white rounded-lg shadow">
-      <div className="p-6 border-b">
-        <h2 className="text-xl font-semibold">Assign Asset to User</h2>
+    <div className="rounded-2xl border border-zinc-900 bg-zinc-950 p-8 shadow-2xl">
+      <div className="mb-6 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-300">
+            <span className="text-lg">🔗</span>
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-white">Assign Asset</h2>
+            <p className="text-xs uppercase tracking-[0.3em] text-gray-500">Create a new handover</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-gray-400 transition-colors hover:border-indigo-500/40 hover:text-white"
+        >
+          Close
+        </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6">
         {error && (
-          <div className="p-4 bg-red-50 border border-red-200 rounded-md">
-            <p className="text-sm text-red-700">{error}</p>
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+            {error}
           </div>
         )}
 
         {availableAssets.length === 0 && (
-          <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-md">
-            <p className="text-sm text-yellow-700">
-              No available assets found. All assets are currently assigned or unavailable.
-            </p>
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            No available assets found. All assets are currently assigned or unavailable.
           </div>
         )}
 
         {activeUsers.length === 0 && (
-          <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-md">
-            <p className="text-sm text-yellow-700">
-              No active users found. Please add users before creating assignments.
-            </p>
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            No active users found. Please add users before creating assignments.
           </div>
         )}
 
         <div className="space-y-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Select Asset *
-            </label>
+            <div className="mb-2 flex items-center justify-between">
+              <label className="text-xs font-semibold uppercase tracking-[0.3em] text-gray-500">
+                Select Asset *
+              </label>
+              <span className="text-xs text-gray-500">
+                {availableAssets.length} available
+              </span>
+            </div>
             <select
               name="assetId"
               value={formData.assetId}
               onChange={handleChange}
               required
               disabled={availableAssets.length === 0}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 placeholder-gray-500 disabled:bg-gray-100"
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white placeholder:text-gray-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             >
               <option value="">Choose an available asset...</option>
               {availableAssets.map((asset) => (
@@ -197,32 +257,39 @@ export default function AssignmentForm({ onCancel, onSave }: AssignmentFormProps
             </select>
 
             {selectedAsset && (
-              <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md">
-                <h4 className="font-medium text-blue-900">Asset Details:</h4>
-                <div className="text-sm text-blue-700 mt-1">
-                  <p><strong>Tag:</strong> {selectedAsset.assetTag}</p>
-                  <p><strong>Name:</strong> {selectedAsset.name}</p>
-                  <p><strong>Category:</strong> {selectedAsset.category}</p>
-                  {selectedAsset.type && <p><strong>Type:</strong> {selectedAsset.type}</p>}
-                  {selectedAsset.brand && <p><strong>Brand:</strong> {selectedAsset.brand}</p>}
-                  {selectedAsset.model && <p><strong>Model:</strong> {selectedAsset.model}</p>}
-                  {selectedAsset.location && <p><strong>Location:</strong> {selectedAsset.location}</p>}
+              <div className="mt-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4 text-sm text-indigo-100">
+                <div className="text-xs uppercase tracking-[0.2em] text-indigo-200/80">
+                  Asset Details
                 </div>
+                <dl className="mt-2 grid grid-cols-2 gap-2">
+                  <DetailItem label="Tag" value={selectedAsset.assetTag} />
+                  <DetailItem label="Category" value={selectedAsset.category} />
+                  <DetailItem label="Name" value={selectedAsset.name} />
+                  {selectedAsset.type && <DetailItem label="Type" value={selectedAsset.type} />}
+                  {selectedAsset.brand && <DetailItem label="Brand" value={selectedAsset.brand} />}
+                  {selectedAsset.model && <DetailItem label="Model" value={selectedAsset.model} />}
+                  {selectedAsset.location && <DetailItem label="Location" value={selectedAsset.location} />}
+                </dl>
               </div>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Assign to User *
-            </label>
+            <div className="mb-2 flex items-center justify-between">
+              <label className="text-xs font-semibold uppercase tracking-[0.3em] text-gray-500">
+                Assign to User *
+              </label>
+              <span className="text-xs text-gray-500">
+                {activeUsers.length} active users
+              </span>
+            </div>
             <select
               name="assigneeId"
               value={formData.assigneeId}
               onChange={handleChange}
               required
               disabled={activeUsers.length === 0}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 placeholder-gray-500 disabled:bg-gray-100"
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white placeholder:text-gray-500 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             >
               <option value="">Choose a user...</option>
               {activeUsers.map((user) => (
@@ -233,19 +300,21 @@ export default function AssignmentForm({ onCancel, onSave }: AssignmentFormProps
             </select>
 
             {selectedUser && (
-              <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-md">
-                <h4 className="font-medium text-green-900">User Details:</h4>
-                <div className="text-sm text-green-700 mt-1">
-                  <p><strong>Name:</strong> {selectedUser.name || 'Not specified'}</p>
-                  <p><strong>Email:</strong> {selectedUser.email}</p>
-                  <p><strong>Role:</strong> {selectedUser.role}</p>
+              <div className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+                <div className="text-xs uppercase tracking-[0.2em] text-emerald-200/80">
+                  User Details
                 </div>
+                <dl className="mt-2 grid grid-cols-2 gap-2">
+                  <DetailItem variant="emerald" label="Name" value={selectedUser.name || 'Not specified'} />
+                  <DetailItem variant="emerald" label="Email" value={selectedUser.email} />
+                  <DetailItem variant="emerald" label="Role" value={selectedUser.role} />
+                </dl>
               </div>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.3em] text-gray-500">
               Assignment Notes
             </label>
             <textarea
@@ -253,26 +322,26 @@ export default function AssignmentForm({ onCancel, onSave }: AssignmentFormProps
               value={formData.notes}
               onChange={handleChange}
               rows={3}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 placeholder-gray-500"
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white placeholder:text-gray-500 focus:border-indigo-500 focus:outline-none"
               placeholder="Add any notes about this assignment..."
             />
           </div>
         </div>
 
-        <div className="flex justify-end space-x-4">
+        <div className="flex justify-end gap-3">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 text-gray-700 bg-gray-200 rounded hover:bg-gray-300"
+            className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2 text-sm font-medium text-gray-300 transition-colors hover:border-indigo-500/30 hover:text-white"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={loading || availableAssets.length === 0 || activeUsers.length === 0}
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
+            className="inline-flex items-center rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-sm font-medium text-indigo-100 transition-colors hover:border-indigo-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {loading ? 'Creating Assignment...' : 'Assign Asset'}
+            {loading ? 'Creating…' : 'Assign Asset'}
           </button>
         </div>
       </form>

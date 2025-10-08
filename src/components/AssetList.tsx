@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import { useSession } from 'next-auth/react'
 import AssetHistory from './AssetHistory'
 import AssetDocuments from './AssetDocuments'
@@ -116,11 +116,15 @@ export default function AssetList() {
         bValue = String(bValue).toLowerCase()
       }
 
+      if (aValue === bValue) {
+        return 0
+      }
+
       if (sortDirection === 'asc') {
         return aValue > bValue ? 1 : -1
-      } else {
-        return aValue < bValue ? 1 : -1
       }
+
+      return aValue < bValue ? 1 : -1
     })
 
   const handleSort = (field: typeof sortField) => {
@@ -712,9 +716,8 @@ export default function AssetList() {
           </thead>
           <tbody className="divide-y divide-zinc-800/40">
             {filteredAssets.map((asset) => (
-              <>
+              <Fragment key={asset.id}>
                 <tr
-                  key={asset.id}
                   onClick={() => setExpandedAssetId(expandedAssetId === asset.id ? null : asset.id)}
                   className="hover:bg-zinc-800/30 transition-colors duration-200 cursor-pointer"
                 >
@@ -741,7 +744,7 @@ export default function AssetList() {
                     {asset.category}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-gray-400">
-                    {asset.brand} {asset.model}
+                    {[asset.brand, asset.model].filter(Boolean).join(' ') || '-'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`inline-flex px-3 py-1 text-xs font-bold rounded-full ${
@@ -771,7 +774,7 @@ export default function AssetList() {
 
                 {/* Expanded Details Panel */}
                 {expandedAssetId === asset.id && (
-                  <tr key={`${asset.id}-details`} className="bg-gradient-to-r from-zinc-800/80 to-zinc-900/80 border-t-2 border-indigo-500/30">
+                  <tr className="bg-gradient-to-r from-zinc-800/80 to-zinc-900/80 border-t-2 border-indigo-500/30">
                     <td colSpan={8} className="px-6 py-8">
                       <div className="space-y-6">
                         {/* Header with close button */}
@@ -807,7 +810,9 @@ export default function AssetList() {
                           </div>
                           <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
                             <div className="text-xs text-gray-400 mb-1">Brand/Model</div>
-                            <div className="text-white font-semibold">{asset.brand || '-'} {asset.model || ''}</div>
+                            <div className="text-white font-semibold">
+                              {[asset.brand, asset.model].filter(Boolean).join(' ') || '-'}
+                            </div>
                           </div>
                           <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50">
                             <div className="text-xs text-gray-400 mb-1">Serial Number</div>
@@ -938,7 +943,7 @@ export default function AssetList() {
                     </td>
                   </tr>
                 )}
-              </>
+              </Fragment>
             ))}
           </tbody>
         </table>
